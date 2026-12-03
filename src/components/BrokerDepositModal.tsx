@@ -13,6 +13,7 @@ import {
   FileCheck2,
   TrendingUp,
 } from 'lucide-react';
+import { resolvePlanTier } from './ZetaSignalModal';
 
 export interface BrokerDepositRequest {
   id: string;
@@ -114,8 +115,11 @@ export const BrokerDepositModal: React.FC<BrokerDepositModalProps> = ({
 
   if (!isOpen) return null;
 
-  const dailyGain = Math.round(amount * 0.05 * 100) / 100;
-  const perSignalAvg = Math.round((dailyGain / 3) * 100) / 100;
+  const matchedTier = resolvePlanTier(amount);
+  const perSignal = matchedTier ? matchedTier.perSignalDisplay : Math.round((amount * 0.05 / 3) * 100) / 100;
+  const dailyGain = matchedTier ? matchedTier.dailyTotal : Math.round(amount * 0.05 * 100) / 100;
+  const day20Total = matchedTier ? matchedTier.day20Total : amount;
+  const day40Total = matchedTier ? matchedTier.day40Total : amount * 2;
 
   const handleCopy = (text: string) => {
     navigator.clipboard?.writeText(text);
@@ -295,8 +299,8 @@ export const BrokerDepositModal: React.FC<BrokerDepositModalProps> = ({
               </div>
             </div>
 
-            {/* Plan Return Breakdown (5% daily / 3 signals / 20 days ROI) */}
-            <div className="bg-emerald-950/35 border border-emerald-500/30 rounded-2xl p-3.5 space-y-1.5 text-xs">
+            {/* Plan Return Breakdown (1.67%/signal, 5% daily, Day 20 & Day 40) */}
+            <div className="bg-emerald-950/35 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2.5 text-xs">
               <div className="flex items-center justify-between font-bold text-emerald-300">
                 <span className="flex items-center gap-1.5">
                   <TrendingUp className="w-4 h-4" />
@@ -304,9 +308,34 @@ export const BrokerDepositModal: React.FC<BrokerDepositModalProps> = ({
                 </span>
                 <span className="font-mono tabular-nums">+${dailyGain.toFixed(2)} / día</span>
               </div>
+              <div className="grid grid-cols-4 gap-1.5 text-center bg-slate-950/70 rounded-xl p-2 border border-slate-800/80">
+                <div>
+                  <div className="text-[10px] text-slate-400">Por Señal</div>
+                  <div className="font-mono font-black text-lime-400 tabular-nums">
+                    ${perSignal.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400">Diario (5%)</div>
+                  <div className="font-mono font-black text-emerald-400 tabular-nums">
+                    ${dailyGain.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400">Día 20</div>
+                  <div className="font-mono font-black text-white tabular-nums">
+                    ${day20Total.toFixed(0)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400">Día 40</div>
+                  <div className="font-mono font-black text-cyan-300 tabular-nums">
+                    ${day40Total.toLocaleString('en-US')}
+                  </div>
+                </div>
+              </div>
               <p className="text-[11px] text-slate-300 leading-relaxed">
-                Recuperas el 100% de tu inversión en <strong className="text-white">20 días</strong>.
-                La ganancia diaria del 5% se divide entre las 3 señales (~${perSignalAvg.toFixed(2)} USD c/u a las 10:00, 15:00 y 17:00).
+                Cada señal paga <strong className="text-lime-300">1.67%</strong> (10:00, 15:00 y 17:00). Recuperas el 100% en <strong className="text-white">20 días</strong> y duplicas al <strong className="text-cyan-300">Día 40</strong>.
               </p>
             </div>
 

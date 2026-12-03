@@ -11,6 +11,31 @@ export interface DailySignalSlot {
   basePrice: number;
 }
 
+export interface InvestmentPlanRow {
+  plan: 100 | 200 | 300 | 400 | 500;
+  perSignalDisplay: number;
+  dailyTotal: number;
+  day20Total: number;
+  day40Total: number;
+}
+
+export const INVESTMENT_PLANS_TABLE: InvestmentPlanRow[] = [
+  { plan: 100, perSignalDisplay: 1.67, dailyTotal: 5, day20Total: 100, day40Total: 200 },
+  { plan: 200, perSignalDisplay: 3.33, dailyTotal: 10, day20Total: 200, day40Total: 400 },
+  { plan: 300, perSignalDisplay: 5.0, dailyTotal: 15, day20Total: 300, day40Total: 600 },
+  { plan: 400, perSignalDisplay: 6.67, dailyTotal: 20, day20Total: 400, day40Total: 800 },
+  { plan: 500, perSignalDisplay: 8.33, dailyTotal: 25, day20Total: 500, day40Total: 1000 },
+];
+
+export function resolvePlanTier(amount: number): InvestmentPlanRow | null {
+  if (!amount || amount < 100) return null;
+  if (amount >= 500) return INVESTMENT_PLANS_TABLE[4];
+  if (amount >= 400) return INVESTMENT_PLANS_TABLE[3];
+  if (amount >= 300) return INVESTMENT_PLANS_TABLE[2];
+  if (amount >= 200) return INVESTMENT_PLANS_TABLE[1];
+  return INVESTMENT_PLANS_TABLE[0];
+}
+
 export const DAILY_SIGNAL_SLOTS: DailySignalSlot[] = [
   {
     id: 'slot_10',
@@ -42,13 +67,18 @@ export const DAILY_SIGNAL_SLOTS: DailySignalSlot[] = [
 ];
 
 export function computeSignalProfitForSlot(
-  realBalance: number,
+  planOrBalance: number,
   slotId: DailySignalSlot['id']
 ): number {
-  if (!realBalance || realBalance <= 0) return 0;
-  const dailyTotal = Math.round(realBalance * 0.05 * 100) / 100;
-  const s1 = Math.round((dailyTotal / 3) * 100) / 100;
-  const s2 = Math.round((dailyTotal / 3) * 100) / 100;
+  if (!planOrBalance || planOrBalance <= 0) return 0;
+  const matchedPlan = resolvePlanTier(planOrBalance);
+  const dailyTotal = matchedPlan
+    ? matchedPlan.dailyTotal
+    : Math.round(planOrBalance * 0.05 * 100) / 100;
+  const s1 = matchedPlan
+    ? matchedPlan.perSignalDisplay
+    : Math.round((dailyTotal / 3) * 100) / 100;
+  const s2 = s1;
   const s3 = Math.round((dailyTotal - s1 - s2) * 100) / 100;
   if (slotId === 'slot_10') return s1;
   if (slotId === 'slot_15') return s2;
@@ -69,6 +99,7 @@ interface ZetaSignalModalProps {
   isOpen: boolean;
   slot: DailySignalSlot | null;
   userBalance: number;
+  planAmount: number;
   onClose: () => void;
   onOpenDeposit: () => void;
   onSettleProfit: (record: ClaimedSignalRecord) => void;
@@ -83,6 +114,7 @@ export const ZetaSignalModal: React.FC<ZetaSignalModalProps> = ({
   isOpen,
   slot,
   userBalance,
+  planAmount,
   onClose,
   onOpenDeposit,
   onSettleProfit,
@@ -96,6 +128,8 @@ export const ZetaSignalModal: React.FC<ZetaSignalModalProps> = ({
   const [computedAmount, setComputedAmount] = useState(0);
   const [orderAmountString, setOrderAmountString] = useState('0.00000000');
 
+  const effectiveBase = planAmount > 0 ? planAmount : userBalance;
+
   useEffect(() => {
     if (!isOpen || !slot) return;
     setStep('invite');
@@ -105,8 +139,8 @@ export const ZetaSignalModal: React.FC<ZetaSignalModalProps> = ({
     setCreatedAtStr(formatTimestamp(created));
     setOpeningTimeStr(formatTimestamp(now));
 
-    const profit = computeSignalProfitForSlot(userBalance, slot.id);
-    const orderCapital = Math.round((userBalance / 3) * 100) / 100;
+    const profit = computeSignalProfitForSlot(effectiveBase, slot.id);
+    const orderCapital = Math.round((effectiveBase / 3) * 100) / 100;
 
     const jitter = (Math.random() - 0.5) * (slot.basePrice * 0.0008);
     const entry = Math.round((slot.basePrice + jitter) * 100) / 100;
@@ -118,7 +152,7 @@ export const ZetaSignalModal: React.FC<ZetaSignalModalProps> = ({
     setComputedProfit(profit);
     setComputedAmount(orderCapital);
     setOrderAmountString(orderCapital.toFixed(8));
-  }, [isOpen, slot, userBalance]);
+  }, [isOpen, slot, effectiveBase]);
 
   if (!isOpen || !slot) return null;
 
@@ -153,7 +187,6 @@ export const ZetaSignalModal: React.FC<ZetaSignalModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      {/* If real balance is $0.00, prompt user to deposit a plan ($100-$500) */}
       {!hasActiveBalance ? (
         <div className="relative w-full max-w-[360px] bg-white text-slate-900 rounded-[28px] px-6 pt-8 pb-7 shadow-2xl text-center">
           <button
@@ -175,8 +208,8 @@ export const ZetaSignalModal: React.FC<ZetaSignalModalProps> = ({
 
           <h3 className="text-lg font-bold text-slate-900 mb-2">Saldo Real en $0.00</h3>
           <p className="text-xs text-slate-600 leading-relaxed mb-5">
-            Deposita un plan de <strong>$100, $200, $300, $400 o $500</strong> para recibir tu{' '}
-            <strong>5% de ganancia diaria</strong> dividida entre las 3 señales y recuperar tu inversión en 20 días.
+            Deposita un plan de <strong>$100, $200, $300, $400 o $500</strong> para ganar{' '}
+            <strong>1.67% por señal</strong> (<strong>5% diario</strong> entre las 3 señales) y recuperar tu capital en 20 días.
           </p>
 
           <button

@@ -35,6 +35,7 @@ import {
   DAILY_SIGNAL_SLOTS,
   DailySignalSlot,
   ClaimedSignalRecord,
+  resolvePlanTier,
 } from './ZetaSignalModal';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
@@ -622,6 +623,31 @@ export const XMPlatform: React.FC = () => {
     setIsSignalModalOpen(true);
   };
 
+  const userApprovedDepositSum = currentUser
+    ? deposits
+        .filter(
+          (d) =>
+            d.status === 'approved' &&
+            (d.userId === currentUser.id ||
+              d.userEmail.toLowerCase() === currentUser.email.toLowerCase())
+        )
+        .reduce((acc, d) => acc + (d.amount || 0), 0)
+    : 0;
+
+  const baseCapitalWithoutProfits = Math.max(
+    0,
+    realBalance - (currentUser?.totalProfit || 0)
+  );
+  const rawPlanBase =
+    realBalance <= 0
+      ? 0
+      : userApprovedDepositSum >= 100
+      ? userApprovedDepositSum
+      : baseCapitalWithoutProfits >= 100
+      ? baseCapitalWithoutProfits
+      : realBalance;
+  const activePlanAmount = resolvePlanTier(rawPlanBase)?.plan || 0;
+
   const unclaimedReadyCount =
     realBalance > 0
       ? DAILY_SIGNAL_SLOTS.filter((s) => {
@@ -765,6 +791,7 @@ export const XMPlatform: React.FC = () => {
         {activeTab === 'inicio' && (
           <XmHomeView
             userBalance={realBalance}
+            activePlanAmount={activePlanAmount}
             onNavigateToContrato={() => setActiveTab('contrato')}
             onNavigateToSpot={() => setActiveTab('spot')}
             onNavigateToActivos={() => {
@@ -805,6 +832,7 @@ export const XMPlatform: React.FC = () => {
         {activeTab === 'spot' && (
           <XmSpotView
             userBalance={realBalance}
+            activePlanAmount={activePlanAmount}
             claimedSignals={claimedSignals}
             onTriggerSignal={handleTriggerSignal}
             onSelectAssetForContract={handleSelectAsset}
@@ -865,6 +893,7 @@ export const XMPlatform: React.FC = () => {
               <XmProfileView
                 currentUser={currentUser}
                 realBalance={realBalance}
+                activePlanAmount={activePlanAmount}
                 onOpenAdmin={() => setIsAdminModalOpen(true)}
                 onOpenAuth={() => setIsAuthModalOpen(true)}
                 onOpenDeposit={() => {
@@ -958,6 +987,7 @@ export const XMPlatform: React.FC = () => {
         isOpen={isSignalModalOpen}
         slot={activeSignalSlot}
         userBalance={realBalance}
+        planAmount={activePlanAmount}
         onClose={() => {
           if (activeSignalSlot) {
             setDismissedSlotsThisSession((prev) => ({

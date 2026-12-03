@@ -24,10 +24,13 @@ import {
   DailySignalSlot,
   ClaimedSignalRecord,
   computeSignalProfitForSlot,
+  resolvePlanTier,
 } from './ZetaSignalModal';
+import { ZetaPlansTable } from './ZetaPlansTable';
 
 interface XmHomeViewProps {
   userBalance: number;
+  activePlanAmount?: number;
   onNavigateToContrato: () => void;
   onNavigateToSpot: () => void;
   onNavigateToActivos: () => void;
@@ -48,6 +51,7 @@ const ANNOUNCEMENTS = [
 
 export const XmHomeView: React.FC<XmHomeViewProps> = ({
   userBalance,
+  activePlanAmount = 0,
   onNavigateToContrato,
   onNavigateToSpot,
   onNavigateToActivos,
@@ -129,7 +133,11 @@ export const XmHomeView: React.FC<XmHomeViewProps> = ({
   ];
 
   const claimedCount = Object.keys(claimedSignals).length;
-  const dailyEarningsPreview = Math.round(userBalance * 0.05 * 100) / 100;
+  const planBase = activePlanAmount > 0 ? activePlanAmount : userBalance;
+  const matchedPlan = resolvePlanTier(planBase);
+  const dailyEarningsPreview = matchedPlan
+    ? matchedPlan.dailyTotal
+    : Math.round(userBalance * 0.05 * 100) / 100;
 
   return (
     <div className="flex-1 flex flex-col bg-[#070c17] text-slate-100 overflow-y-auto pb-24 w-full">
@@ -277,7 +285,7 @@ export const XmHomeView: React.FC<XmHomeViewProps> = ({
                 const claimed = claimedSignals[slot.id];
                 const slotMins = slot.hour * 60 + slot.minute;
                 const isReady = currentMins >= slotMins;
-                const expectedProfit = computeSignalProfitForSlot(userBalance, slot.id);
+                const expectedProfit = computeSignalProfitForSlot(planBase, slot.id);
 
                 return (
                   <div
@@ -441,6 +449,9 @@ export const XmHomeView: React.FC<XmHomeViewProps> = ({
             </button>
           </div>
         </section>
+
+        {/* PLANS & 40-DAY PROGRESS TABLE */}
+        <ZetaPlansTable activePlanAmount={matchedPlan?.plan || 0} />
       </div>
     </div>
   );

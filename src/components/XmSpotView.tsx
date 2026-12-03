@@ -18,6 +18,7 @@ import { MarketAsset, XM_MARKET_ASSETS } from './XmMarketsView';
 
 interface XmSpotViewProps {
   userBalance: number;
+  activePlanAmount?: number;
   claimedSignals: Record<string, ClaimedSignalRecord>;
   onTriggerSignal: (slot: DailySignalSlot) => void;
   onSelectAssetForContract: (asset: MarketAsset) => void;
@@ -26,6 +27,7 @@ interface XmSpotViewProps {
 
 export const XmSpotView: React.FC<XmSpotViewProps> = ({
   userBalance,
+  activePlanAmount = 0,
   claimedSignals,
   onTriggerSignal,
   onSelectAssetForContract,
@@ -225,7 +227,8 @@ export const XmSpotView: React.FC<XmSpotViewProps> = ({
               const slotMins = slot.hour * 60 + slot.minute;
               const isWindowOpen = currentMinutes >= slotMins && currentMinutes < slotMins + 60;
               const isPast = currentMinutes >= slotMins + 60;
-              const expectedProfit = computeSignalProfitForSlot(userBalance, slot.id);
+              const planBase = activePlanAmount > 0 ? activePlanAmount : userBalance;
+              const expectedProfit = computeSignalProfitForSlot(planBase, slot.id);
 
               return (
                 <div

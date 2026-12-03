@@ -13,10 +13,12 @@ import {
   X,
 } from 'lucide-react';
 import { BrokerUser } from './BrokerAuthModal';
+import { INVESTMENT_PLANS_TABLE, resolvePlanTier } from './ZetaSignalModal';
 
 interface XmProfileViewProps {
   currentUser: BrokerUser | null;
   realBalance: number;
+  activePlanAmount?: number;
   onOpenAdmin: () => void;
   onOpenAuth: () => void;
   onOpenDeposit: () => void;
@@ -27,6 +29,7 @@ interface XmProfileViewProps {
 export const XmProfileView: React.FC<XmProfileViewProps> = ({
   currentUser,
   realBalance,
+  activePlanAmount = 0,
   onOpenAdmin,
   onOpenAuth,
   onOpenDeposit,
@@ -48,20 +51,9 @@ export const XmProfileView: React.FC<XmProfileViewProps> = ({
         .toUpperCase()
     : 'ZT';
 
-  const activeTierLabel =
-    realBalance >= 500
-      ? 'Nivel $500'
-      : realBalance >= 400
-      ? 'Nivel $400'
-      : realBalance >= 300
-      ? 'Nivel $300'
-      : realBalance >= 200
-      ? 'Nivel $200'
-      : realBalance >= 100
-      ? 'Nivel $100'
-      : 'Sin plan activo';
-
-  const dailyGoal = Math.round(realBalance * 0.05 * 100) / 100;
+  const matchedPlan = resolvePlanTier(activePlanAmount > 0 ? activePlanAmount : realBalance);
+  const activeTierLabel = matchedPlan ? `Plan Nivel $${matchedPlan.plan}` : 'Sin plan activo';
+  const dailyGoal = matchedPlan ? matchedPlan.dailyTotal : Math.round(realBalance * 0.05 * 100) / 100;
 
   return (
     <div className="flex-1 flex flex-col bg-[#070c17] text-slate-100 overflow-y-auto pb-24 max-w-2xl mx-auto w-full p-4 space-y-4">
@@ -316,15 +308,31 @@ export const XmProfileView: React.FC<XmProfileViewProps> = ({
             </div>
 
             {infoModal === 'settings' && (
-              <div className="space-y-2 text-slate-300 leading-relaxed">
-                <p>Todos los planes generan <strong className="text-emerald-400">5% diario</strong> dividido entre las 3 señales (10:00 AM, 3:00 PM y 5:00 PM) con recuperación en <strong className="text-white">20 días</strong>:</p>
-                <ul className="space-y-1 font-mono text-[11px] bg-slate-950 p-3 rounded-xl border border-slate-800">
-                  <li>Plan $100 → $5.00/día ($1.67 + $1.67 + $1.66)</li>
-                  <li>Plan $200 → $10.00/día ($3.33 + $3.33 + $3.34)</li>
-                  <li>Plan $300 → $15.00/día ($5.00 + $5.00 + $5.00)</li>
-                  <li>Plan $400 → $20.00/día ($6.67 + $6.67 + $6.66)</li>
-                  <li>Plan $500 → $25.00/día ($8.33 + $8.33 + $8.34)</li>
-                </ul>
+              <div className="space-y-2.5 text-slate-300 leading-relaxed">
+                <p>
+                  Cada señal genera <strong className="text-lime-400">1.67%</strong> (<strong className="text-emerald-400">5% diario</strong> en 3 señales: 10:00 AM, 3:00 PM y 5:00 PM). Recuperas el capital al <strong className="text-white">Día 20</strong> y duplicas al <strong className="text-cyan-300">Día 40</strong>:
+                </p>
+                <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden font-mono text-[10px]">
+                  <div className="grid grid-cols-5 gap-1 p-2 bg-slate-900 text-slate-400 font-bold">
+                    <span>Plan</span>
+                    <span>Señal</span>
+                    <span>Día</span>
+                    <span>Día 20</span>
+                    <span>Día 40</span>
+                  </div>
+                  {INVESTMENT_PLANS_TABLE.map((row) => (
+                    <div
+                      key={row.plan}
+                      className="grid grid-cols-5 gap-1 px-2 py-1.5 border-t border-slate-800/70 tabular-nums"
+                    >
+                      <span className="font-bold text-white">${row.plan}</span>
+                      <span className="text-lime-400">${row.perSignalDisplay.toFixed(2)}</span>
+                      <span className="text-emerald-400">${row.dailyTotal.toFixed(2)}</span>
+                      <span className="text-slate-200">${row.day20Total}</span>
+                      <span className="text-cyan-300 font-bold">${row.day40Total}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
